@@ -31,23 +31,32 @@ import { stdin as input, stdout as output } from "node:process";
   }
 
   // Mode control: "landing" => only index.html, "all" => crawl all pages (pagination)
-  // Priority: CLI arg --mode=landing|all > env CLONE_MODE > fallback 'all'
-  let argMode = (process.argv.find((a) => a.startsWith("--mode=")) || "").split(
-    "="
-  )[1];
+  // Priority: CLI arg --mode=landing|all > env CLONE_MODE; if invalid/missing, prompt until valid
+  let argMode = (process.argv.find((a) => a.startsWith("--mode=")) || "").split("=")[1];
   let mode = (argMode || process.env.CLONE_MODE || "").toLowerCase();
 
-  // If not provided via CLI/env, ask interactively
-  if (!mode) {
-    const answer = (
-      await ask(
-        "Choose mode:\n" +
-          "  landing → Download only the landing (home) page\n" +
-          "  all     → Download the entire website (all accessible pages)\n\n" +
-          "[all]: "
-      )
-    ).toLowerCase();
-    mode = answer === "landing" || answer === "all" ? answer : "all";
+  const isValidMode = (m) => m === "landing" || m === "all";
+  if (!isValidMode(mode)) {
+    // Prompt in a loop until valid
+    while (true) {
+      const answer = (
+        await ask(
+          "Choose mode:\n" +
+            "  landing → Download only the landing (home) page\n" +
+            "  all     → Download the entire website (all accessible pages)\n\n" +
+            "[all]: "
+        )
+      ).toLowerCase();
+      if (answer === "") {
+        mode = "all"; // default on empty Enter
+        break;
+      }
+      if (isValidMode(answer)) {
+        mode = answer;
+        break;
+      }
+      console.log("Invalid choice. Type 'landing' or 'all'. Press Enter for default [all].");
+    }
   }
 
   // Optional: limit pages when mode === 'all' (CLI --maxPages=50 or env CLONE_MAX_PAGES)
@@ -57,10 +66,18 @@ import { stdin as input, stdout as output } from "node:process";
     : undefined;
   let maxPages = argMax ? Number(argMax) : envMax;
   if (mode === "all" && (maxPages == null || Number.isNaN(maxPages))) {
-    const ans = await ask("Max pages (press Enter for default): ");
-    if (ans) {
+    while (true) {
+      const ans = await ask("Max pages (press Enter for default): ");
+      if (ans.trim() === "") {
+        // leave maxPages undefined to use default inside cloner
+        break;
+      }
       const n = Number(ans);
-      if (!Number.isNaN(n) && n > 0) maxPages = n;
+      if (!Number.isNaN(n) && n > 0) {
+        maxPages = n;
+        break;
+      }
+      console.log("Invalid number. Enter a positive integer or press Enter for default.");
     }
   }
 

@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { puppeteerCloneSite } from "./toolHelpers/puppeteerCloneSite.js";
+import { removeHiteshNextScripts } from "./postProcess/removeNextScripts.js";
 
 export async function cloneSite(siteUrl, options = {}) {
   // Determine folder name from domain
@@ -33,6 +34,13 @@ export async function cloneSite(siteUrl, options = {}) {
 
   // Puppeteer-based cloning with organized folders (styles, js, images, videos)
   await puppeteerCloneSite(siteUrl, baseDir, new Set(), effectiveMaxPages);
+
+  // Post-process: remove problematic Next.js scripts for hitesh.ai (safe no-op for others)
+  try {
+    await removeHiteshNextScripts(baseDir);
+  } catch (e) {
+    console.warn(`⚠️ Post-processing failed: ${e.message}`);
+  }
 
   console.log(`✅ Site saved to ./${path.relative(process.cwd(), baseDir)}`);
   console.log(
